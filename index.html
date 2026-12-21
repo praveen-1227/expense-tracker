@@ -23,6 +23,12 @@
     .item:last-child { border-bottom: none; }
     .del-btn { background: #ef4444; width: auto; padding: 5px 10px; margin: 0; font-size: 12px; }
   </style>
+  <link rel="manifest" href="manifest.json" />
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js');
+    }
+  </script>
 </head>
 <body>
 
