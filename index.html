@@ -194,20 +194,6 @@
 
     render();
   </script>
-  <div style="padding:14px;text-align:center;">
-  <button onclick="dlIcon(192)">1. Download icon-192.png</button>
-  <button onclick="dlIcon(512)" style="margin-top:8px;">2. Download icon-512.png</button>
-</div>
-<script>
-  function dlIcon(s) {
-    const c = document.createElement('canvas'); c.width = c.height = s;
-    const x = c.getContext('2d'); x.fillStyle = '#2563eb'; x.fillRect(0,0,s,s);
-    x.fillStyle = '#fff'; x.font = `bold ${s*0.42}px sans-serif`;
-    x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('Rs', s/2, s*0.53);
-    const a = document.createElement('a'); a.href = c.toDataURL('image/png');
-    a.download = `icon-${s}.png`; a.click();
-  }
-</script>
 </body>
 </html>
 
