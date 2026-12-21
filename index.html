@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Daily Expense Tracker</title>
+  <style>
+    :root { --primary: #2563eb; --bg: #f1f5f9; --card: #ffffff; --text: #0f172a; --muted: #64748b; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 14px; }
+    .card { background: var(--card); border-radius: 12px; padding: 14px; margin-bottom: 14px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+    h3 { margin: 0 0 10px 0; font-size: 15px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+    .totals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; }
+    .total-box { background: #e2e8f0; padding: 10px 6px; border-radius: 8px; }
+    .total-box span { display: block; font-size: 12px; color: #475569; }
+    .total-box strong { font-size: 16px; color: var(--text); }
+    input, select, button { width: 100%; padding: 11px; margin-top: 8px; border-radius: 8px; border: 1px solid #cbd5e1; box-sizing: border-box; font-size: 15px; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    button { background: var(--primary); color: white; border: none; font-weight: 600; cursor: pointer; }
+    button.sec { background: #475569; font-size: 13px; padding: 9px; }
+    .cat-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px dashed #e2e8f0; font-size: 14px; }
+    .cat-row:last-child { border-bottom: none; }
+    .item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #e2e8f0; }
+    .item:last-child { border-bottom: none; }
+    .del-btn { background: #ef4444; width: auto; padding: 5px 10px; margin: 0; font-size: 12px; }
+  </style>
+</head>
+<body>
+
+  <!-- Totals -->
+  <div class="card totals">
+    <div class="total-box"><span>Today</span><strong id="dayTotal">₹0</strong></div>
+    <div class="total-box"><span>This Week</span><strong id="weekTotal">₹0</strong></div>
+    <div class="total-box"><span>This Month</span><strong id="monthTotal">₹0</strong></div>
+  </div>
+
+  <!-- Add Expense Form -->
+  <div class="card">
+    <h3>Add Expense</h3>
+    <div class="row">
+      <input type="number" id="amount" placeholder="Amount (₹)" step="0.01" />
+      <input type="date" id="date" />
+    </div>
+    <select id="category">
+      <option value="Food & Dining">Food & Dining</option>
+      <option value="Groceries">Groceries</option>
+      <option value="Transport & Fuel">Transport & Fuel</option>
+      <option value="Bills & Recharge">Bills & Recharge</option>
+      <option value="Shopping">Shopping</option>
+      <option value="Medical & Health">Medical & Health</option>
+      <option value="Other">Other</option>
+    </select>
+    <input type="text" id="note" placeholder="Note (e.g., Lunch, Petrol, Milk)" />
+    <button onclick="addExpense()">+ Save Expense</button>
+  </div>
+
+  <!-- Monthly Category Breakdown -->
+  <div class="card">
+    <h3>This Month by Category</h3>
+    <div id="catSummary"></div>
+  </div>
+
+  <!-- Expense History -->
+  <div class="card">
+    <h3>Recent Expenses</h3>
+    <div id="list"></div>
+  </div>
+
+  <!-- Local File Backup Controls -->
+  <div class="card">
+    <h3>Phone Storage Backup</h3>
+    <div class="row">
+      <button class="sec" onclick="exportBackup()">Save Backup File</button>
+      <button class="sec" onclick="document.getElementById('importFile').click()">Restore Backup</button>
+    </div>
+    <input type="file" id="importFile" accept=".json" style="display:none" onchange="importBackup(event)" />
+  </div>
+
+  <script>
+    function getLocalToday() {
+      const d = new Date();
+      d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+      return d.toISOString().split('T')[0];
+    }
+
+    document.getElementById('date').value = getLocalToday();
+    let expenses = JSON.parse(localStorage.getItem('offline_expenses_v1') || '[]');
+
+    function saveAndRender() {
+      // Sort newest date first
+      expenses.sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+      localStorage.setItem('offline_expenses_v1', JSON.stringify(expenses));
+      render();
+    }
+
+    function addExpense() {
+      const amount = parseFloat(document.getElementById('amount').value);
+      const date = document.getElementById('date').value;
+      const category = document.getElementById('category').value;
+      const note = document.getElementById('note').value.trim();
+
+      if (!amount || amount <= 0 || !date) {
+        alert('Please enter a valid amount and date.');
+        return;
+      }
+
+      expenses.push({ id: Date.now(), amount, date, category, note });
+      document.getElementById('amount').value = '';
+      document.getElementById('note').value = '';
+      document.getElementById('date').value = getLocalToday();
+      saveAndRender();
+    }
+
+    function deleteExpense(id) {
+      if (confirm('Delete this expense?')) {
+        expenses = expenses.filter(e => e.id !== id);
+        saveAndRender();
+      }
+    }
+
+    function render() {
+      const todayStr = getLocalToday();
+      const currentMonth = todayStr.slice(0, 7);
+
+      const now = new Date(todayStr + 'T00:00:00');
+      const startOfWeek = new Date(now);
+      startOfWeek.setDate(now.getDate() - now.getDay()); // Sunday start
+
+      let daySum = 0, weekSum = 0, monthSum = 0;
+      const catTotals = {};
+
+      const listEl = document.getElementById('list');
+      listEl.innerHTML = expenses.length ? '' : '<p style="color:#64748b;font-size:14px;margin:0;">No expenses recorded yet.</p>';
+
+      expenses.forEach(e => {
+        const expDate = new Date(e.date + 'T00:00:00');
+        if (e.date === todayStr) daySum += e.amount;
+        if (expDate >= startOfWeek && expDate <= now) weekSum += e.amount;
+        if (e.date.startsWith(currentMonth)) {
+          monthSum += e.amount;
+          catTotals[e.category] = (catTotals[e.category] || 0) + e.amount;
+        }
+
+        listEl.innerHTML += `
+          <div class="item">
+            <div>
+              <strong>${e.category}</strong> • ₹${e.amount.toFixed(2)}<br/>
+              <small style="color:#64748b;">${e.date}${e.note ? ' • ' + e.note : ''}</small>
+            </div>
+            <button class="del-btn" onclick="deleteExpense(${e.id})">✕</button>
+          </div>`;
+      });
+
+      document.getElementById('dayTotal').innerText = '₹' + daySum.toFixed(0);
+      document.getElementById('weekTotal').innerText = '₹' + weekSum.toFixed(0);
+      document.getElementById('monthTotal').innerText = '₹' + monthSum.toFixed(0);
+
+      const catEl = document.getElementById('catSummary');
+      const cats = Object.entries(catTotals).sort((a, b) => b[1] - a[1]);
+      catEl.innerHTML = cats.length
+        ? cats.map(([c, amt]) => `<div class="cat-row"><span>${c}</span><strong>₹${amt.toFixed(2)}</strong></div>`).join('')
+        : '<p style="color:#64748b;font-size:14px;margin:0;">No expenses this month.</p>';
+    }
+
+    function exportBackup() {
+      const blob = new Blob([JSON.stringify(expenses, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `expenses_${getLocalToday()}.json`;
+      a.click();
+    }
+
+    function importBackup(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = JSON.parse(e.target.result);
+          if (Array.isArray(data)) {
+            expenses = data;
+            saveAndRender();
+            alert('Backup restored!');
+          }
+        } catch {
+          alert('Invalid backup file.');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    render();
+  </script>
+</body>
+</html>
