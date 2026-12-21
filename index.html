@@ -4,6 +4,16 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Daily Expense Tracker</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./icon-192.png" />
+  <meta name="theme-color" content="#2563eb" />
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js');
+      });
+    }
+  </script>
   <style>
     :root { --primary: #2563eb; --bg: #f1f5f9; --card: #ffffff; --text: #0f172a; --muted: #64748b; }
     body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 14px; }
@@ -23,23 +33,15 @@
     .item:last-child { border-bottom: none; }
     .del-btn { background: #ef4444; width: auto; padding: 5px 10px; margin: 0; font-size: 12px; }
   </style>
-  <link rel="manifest" href="manifest.json" />
-  <script>
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('sw.js');
-    }
-  </script>
 </head>
 <body>
 
-  <!-- Totals -->
   <div class="card totals">
     <div class="total-box"><span>Today</span><strong id="dayTotal">₹0</strong></div>
     <div class="total-box"><span>This Week</span><strong id="weekTotal">₹0</strong></div>
     <div class="total-box"><span>This Month</span><strong id="monthTotal">₹0</strong></div>
   </div>
 
-  <!-- Add Expense Form -->
   <div class="card">
     <h3>Add Expense</h3>
     <div class="row">
@@ -59,19 +61,16 @@
     <button onclick="addExpense()">+ Save Expense</button>
   </div>
 
-  <!-- Monthly Category Breakdown -->
   <div class="card">
     <h3>This Month by Category</h3>
     <div id="catSummary"></div>
   </div>
 
-  <!-- Expense History -->
   <div class="card">
     <h3>Recent Expenses</h3>
     <div id="list"></div>
   </div>
 
-  <!-- Local File Backup Controls -->
   <div class="card">
     <h3>Phone Storage Backup</h3>
     <div class="row">
@@ -92,7 +91,6 @@
     let expenses = JSON.parse(localStorage.getItem('offline_expenses_v1') || '[]');
 
     function saveAndRender() {
-      // Sort newest date first
       expenses.sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
       localStorage.setItem('offline_expenses_v1', JSON.stringify(expenses));
       render();
@@ -129,7 +127,7 @@
 
       const now = new Date(todayStr + 'T00:00:00');
       const startOfWeek = new Date(now);
-      startOfWeek.setDate(now.getDate() - now.getDay()); // Sunday start
+      startOfWeek.setDate(now.getDate() - now.getDay());
 
       let daySum = 0, weekSum = 0, monthSum = 0;
       const catTotals = {};
